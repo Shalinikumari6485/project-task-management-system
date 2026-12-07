@@ -1,0 +1,44 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-workboard}
+      MYSQL_USER: ${MYSQL_USER:-workboard}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change-me-local-only}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change-root-local-only}
+    ports:
+      - "3306:3306"
+    volumes:
+      - workboard-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  api:
+    build: ./backend
+    environment:
+      DB_URL: ${DB_URL:-jdbc:mysql://mysql:3306/workboard?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+      DB_USERNAME: ${DB_USERNAME:-workboard}
+      DB_PASSWORD: ${DB_PASSWORD:-change-me-local-only}
+      JWT_SECRET: ${JWT_SECRET:-replace-this-local-signing-secret-with-at-least-32-bytes}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      DEMO_SEED: ${DEMO_SEED:-true}
+      UPLOAD_DIR: /app/uploads
+    ports: ["8080:8080"]
+    volumes: ["workboard-uploads:/app/uploads"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080/api/v1}
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:8080/api/v1}
+    ports: ["5173:5173"]
+    depends_on: [api]
+volumes:
+  workboard-mysql:
+  workboard-uploads:
